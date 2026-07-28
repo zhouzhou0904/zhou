@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#4f6ef7">
+<title>我的助手</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{
+  --primary:#4f6ef7;
+  --primary-light:#eef1fe;
+  --bg:#f5f6fa;
+  --card:#ffffff;
+  --text:#1f2430;
+  --text-2:#6b7280;
+  --text-3:#9ca3af;
+  --line:#eceef3;
+  --danger:#ef4444;
+  --radius:14px;
+  --rail-w:76px;
+  --shadow:0 2px 10px rgba(31,36,48,.06);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:#e9ebf2;color:var(--text);
+  display:flex;justify-content:center;align-items:center;
+}
+/* ===== App 容器（桌面模拟手机，移动端全屏） ===== */
+#app{
+  width:100%;max-width:430px;height:100vh;max-height:100vh;
+  background:var(--bg);display:flex;overflow:hidden;position:relative;
+}
+@media (min-width:500px){
+  #app{height:860px;max-height:92vh;border-radius:36px;box-shadow:0 20px 60px rgba(0,0,0,.25);border:8px solid #1f2430}
+}
+/* ===== 左侧菜单栏 ===== */
+#rail{
+  width:var(--rail-w);flex-shrink:0;background:var(--card);
+  border-right:1px solid var(--line);display:flex;flex-direction:column;
+  padding:calc(env(safe-area-inset-top,0px) + 14px) 0 12px;
+}
+#rail .logo{
+  width:44px;height:44px;margin:0 auto 14px;border-radius:13px;
+  background:linear-gradient(135deg,#4f6ef7,#7a5cf0);
+  display:flex;align-items:center;justify-content:center;
+  color:#fff;font-size:22px;font-weight:700;
+}
+.nav-item{
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  padding:12px 4px;cursor:pointer;position:relative;color:var(--text-3);
+  transition:color .2s;
+}
+.nav-item .ico{font-size:22px;line-height:1;filter:grayscale(1);opacity:.65;transition:all .2s}
+.nav-item .lbl{font-size:11px;letter-spacing:.5px}
+.nav-item.active{color:var(--primary)}
+.nav-item.active .ico{filter:none;opacity:1;transform:scale(1.12)}
+.nav-item.active::before{
+  content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);
+  width:3.5px;height:26px;border-radius:0 4px 4px 0;background:var(--primary);
+}
+#rail .spacer{flex:1}
+/* ===== 右侧内容区 ===== */
+#content{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.page{display:none;flex-direction:column;height:100%;overflow:hidden}
+.page.active{display:flex}
+.page-head{
+  padding:calc(env(safe-area-inset-top,0px) + 16px) 18px 12px;
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0;
+}
+.page-head h1{font-size:21px;font-weight:700}
+.page-head .sub{font-size:12px;color:var(--text-3);margin-top:3px}
+.head-actions{display:flex;gap:8px;align-items:center;flex-shrink:0}
+.btn-add{
+  width:36px;height:36px;border-radius:50%;border:none;background:var(--primary);
+  color:#fff;font-size:20px;line-height:1;cursor:pointer;box-shadow:0 4px 10px rgba(79,110,247,.35);
+  display:flex;align-items:center;justify-content:center;transition:transform .15s;
+}
+.btn-add:active{transform:scale(.9)}
+.scroll{flex:1;overflow-y:auto;padding:4px 16px calc(env(safe-area-inset-bottom,0px) + 20px);-webkit-overflow-scrolling:touch}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:12px}
+.search-bar{padding:10px 2px 12px;position:sticky;top:0;background:var(--bg);z-index:5}
+.search-input{
+  width:100%;box-sizing:border-box;border:1.5px solid var(--line);background:#fafbfc;
+  border-radius:12px;padding:10px 14px 10px 36px;font-size:14px;color:var(--text);
+  outline:none;transition:border .2s;font-family:inherit;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='11' cy='11' r='7'/><line x1='21' y1='21' x2='16.65' y2='16.65'/></svg>");
+  background-repeat:no-repeat;background-position:12px center;
+}
+.search-input:focus{border-color:#7c5cff}
+.search-input::placeholder{color:var(--text-3)}
+.empty{
+  text-align:center;color:var(--text-3);padding:70px 20px;font-size:14px;line-height:2;
+}
+.empty .big{font-size:44px;display:block;margin-bottom:8px;filter:grayscale(.3)}
+/* ===== 每日资讯 ===== */
+.news-date-chip{
+  display:inline-flex;align-items:center;gap:6px;background:var(--primary-light);
+  color:var(--primary);font-size:12px;font-weight:600;border-radius:20px;padding:5px 12px;margin:2px 0 12px;
+}
+.news-hero{
+  background:linear-gradient(135deg,#4f6ef7 0%,#7a5cf0 100%);color:#fff;
+  border-radius:var(--radius);padding:18px;margin-bottom:14px;box-shadow:0 6px 18px rgba(79,110,247,.3);
+  cursor:pointer;
+}
+.news-hero:active{transform:scale(.99)}
+.news-hero .tag{font-size:11px;opacity:.85;letter-spacing:2px}
+.news-hero h2{font-size:17px;margin:6px 0 8px;line-height:1.45}
+.news-hero p{font-size:13px;opacity:.92;line-height:1.7}
+.news-item{padding:14px 16px;display:flex;gap:12px;cursor:pointer;align-items:flex-start}
+.news-item + .news-item{border-top:1px solid var(--line)}
+.news-item:active{background:#fafbff}
+.news-item .idx{
+  width:22px;height:22px;flex-shrink:0;border-radius:7px;background:var(--primary-light);
+  color:var(--primary);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px;
+}
+.news-item .t{font-size:14.5px;font-weight:600;line-height:1.5}
+.news-item .d{font-size:12.5px;color:var(--text-2);line-height:1.7;margin-top:4px}
+.news-item .go{margin-left:auto;color:var(--text-3);font-size:18px;align-self:center;flex-shrink:0;padding-left:4px}
+.news-cat{font-size:11px;color:var(--primary);background:var(--primary-light);border-radius:4px;padding:1px 6px;margin-left:6px;font-weight:500}
+/* 新闻详情弹窗 */
+.news-detail .news-cat{font-size:11px;color:var(--primary);background:var(--primary-light);border-radius:4px;padding:2px 8px;font-weight:500}
+.news-detail h3{font-size:18px;line-height:1.5;margin:10px 0 14px}
+.news-detail-body{font-size:14.5px;line-height:1.9;color:var(--text);white-space:pre-wrap;word-break:break-word}
+.news-detail .sheet-btns{margin-top:20px}
+/* ===== 精品文章 / 视频 列表 ===== */
+.feed-item{padding:14px 16px;display:flex;gap:12px;align-items:flex-start;position:relative;cursor:pointer}
+.feed-item:active{background:#fafbff}
+.feed-icon{
+  width:44px;height:44px;border-radius:11px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  font-size:22px;color:#fff;
+}
+.feed-icon.wx{background:linear-gradient(135deg,#2aae67,#07c160)}
+.feed-icon.dy{background:linear-gradient(135deg,#2b2b3c,#111)}
+.feed-main{flex:1;min-width:0}
+.feed-main .t{font-size:14.5px;font-weight:600;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.feed-main .m{font-size:12px;color:var(--text-3);margin-top:5px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.feed-main .src{color:var(--text-2)}
+.btn-del{
+  border:none;background:none;color:var(--text-3);font-size:16px;padding:4px 2px;cursor:pointer;flex-shrink:0;
+}
+.btn-del:active{color:var(--danger)}
+.play-badge{
+  position:absolute;left:30px;top:38px;width:18px;height:18px;border-radius:50%;
+  background:rgba(255,255,255,.95);display:flex;align-items:center;justify-content:center;
+  font-size:9px;color:#111;box-shadow:0 1px 4px rgba(0,0,0,.3);
+}
+/* ===== 奇思妙想 ===== */
+.memo-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.memo{
+  border-radius:var(--radius);padding:14px;min-height:110px;cursor:pointer;
+  display:flex;flex-direction:column;box-shadow:var(--shadow);position:relative;transition:transform .12s;
+}
+.memo:active{transform:scale(.97)}
+.memo .txt{font-size:13.5px;line-height:1.65;flex:1;white-space:pre-wrap;word-break:break-all;
+  display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.memo .time{font-size:10.5px;color:rgba(0,0,0,.35);margin-top:10px}
+.memo .btn-del{position:absolute;right:6px;top:4px;font-size:14px;color:rgba(0,0,0,.25)}
+/* ===== 百宝箱 ===== */
+.box-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 8px;padding:8px 4px}
+.box-app{display:flex;flex-direction:column;align-items:center;gap:7px;cursor:pointer;position:relative}
+.box-app .icon{
+  width:56px;height:56px;border-radius:15px;display:flex;align-items:center;justify-content:center;
+  font-size:27px;color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.12);transition:transform .15s;
+}
+.box-app:active .icon{transform:scale(.88)}
+.box-app .name{font-size:11.5px;color:var(--text-2);max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.box-app .rm{
+  position:absolute;top:-6px;right:2px;width:20px;height:20px;border-radius:50%;
+  background:var(--danger);color:#fff;font-size:13px;line-height:1;border:2px solid #fff;
+  display:none;align-items:center;justify-content:center;cursor:pointer;z-index:2;
+}
+.box-grid.editing .box-app .rm{display:flex}
+.box-grid.editing .box-app .icon{animation:jiggle .35s infinite alternate}
+@keyframes jiggle{from{transform:rotate(-2.5deg)}to{transform:rotate(2.5deg)}}
+.box-tip{font-size:12px;color:var(--text-3);text-align:center;padding:6px 0 2px}
+.btn-text{border:none;background:none;color:var(--primary);font-size:14px;font-weight:600;cursor:pointer;padding:6px 8px}
+/* ===== 弹窗 ===== */
+.mask{
+  position:absolute;inset:0;background:rgba(15,20,40,.45);z-index:50;
+  display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(2px);
+}
+.mask.show{display:flex}
+.sheet{
+  width:100%;background:#fff;border-radius:20px 20px 0 0;padding:20px 20px calc(env(safe-area-inset-bottom,0px) + 20px);
+  animation:up .25s ease;max-height:80%;overflow-y:auto;
+}
+@keyframes up{from{transform:translateY(60px);opacity:0}to{transform:translateY(0);opacity:1}}
+.sheet h3{font-size:17px;margin-bottom:16px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12.5px;color:var(--text-2);margin-bottom:6px;font-weight:500}
+.field input,.field textarea,.field select{
+  width:100%;border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;font-size:14.5px;
+  font-family:inherit;background:#fafbfc;outline:none;transition:border .2s;color:var(--text);
+}
+.field textarea{min-height:120px;resize:vertical;line-height:1.6}
+.field input:focus,.field textarea:focus{border-color:var(--primary);background:#fff}
+.field .hint{font-size:11.5px;color:var(--text-3);margin-top:5px;line-height:1.5}
+.sheet-btns{display:flex;gap:12px;margin-top:18px}
+.sheet-btns button{
+  flex:1;padding:13px;border-radius:12px;font-size:15.5px;font-weight:600;border:none;cursor:pointer;
+}
+.b-cancel{background:#f1f2f6;color:var(--text-2)}
+.b-ok{background:var(--primary);color:#fff}
+.b-ok:active{opacity:.85}
+/* 图标选择 */
+.emoji-row{display:flex;gap:8px;flex-wrap:wrap}
+.emoji-opt{
+  width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;
+  font-size:21px;cursor:pointer;border:2px solid transparent;background:#f5f6fa;
+}
+.emoji-opt.sel{border-color:var(--primary);background:var(--primary-light)}
+.color-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.color-opt{width:30px;height:30px;border-radius:50%;cursor:pointer;border:3px solid transparent}
+.color-opt.sel{border-color:#fff;box-shadow:0 0 0 2.5px var(--primary)}
+/* toast */
+#toast{
+  position:absolute;left:50%;bottom:90px;transform:translateX(-50%) translateY(20px);
+  background:rgba(30,34,45,.92);color:#fff;font-size:13.5px;padding:10px 18px;border-radius:24px;
+  opacity:0;pointer-events:none;transition:all .3s;z-index:99;white-space:nowrap;
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+/* 底部导出按钮（左侧菜单） */
+.rail-export{
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+  margin:6px 12px;padding:9px 0;border-radius:12px;cursor:pointer;
+  font-size:10px;color:var(--text-2);background:var(--bg);border:1px solid var(--line);
+}
+.rail-export:active{ background:var(--primary-light); color:var(--primary); }
+.rail-install{
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+  margin:6px 12px;padding:9px 0;border-radius:12px;cursor:pointer;
+  font-size:10px;color:var(--text-2);background:var(--bg);border:1px solid var(--line);
+  transition:all .2s;
+}
+.rail-install.ready{ color:#fff;background:var(--primary);border-color:var(--primary);box-shadow:0 4px 12px rgba(79,110,247,.35) }
+.rail-install:active{ opacity:.85 }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- 左侧菜单栏 -->
+  <nav id="rail">
+    <div class="logo">助</div>
+    <div class="nav-item active" data-page="news"><span class="ico">📰</span><span class="lbl">每日资讯</span></div>
+    <div class="nav-item" data-page="article"><span class="ico">📖</span><span class="lbl">精品文章</span></div>
+    <div class="nav-item" data-page="video"><span class="ico">🎬</span><span class="lbl">大咖视频</span></div>
+    <div class="nav-item" data-page="memo"><span class="ico">💡</span><span class="lbl">奇思妙想</span></div>
+    <div class="nav-item" data-page="box"><span class="ico">🧰</span><span class="lbl">百宝箱</span></div>
+    <div class="spacer"></div>
+    <div class="rail-install" id="rail-install" onclick="doInstall()" title="安装到桌面 / 主屏幕">📲<span>安装</span></div>
+    <div class="rail-export" onclick="exportTxt('all')" title="导出全部内容为 TXT">📤<span>导出</span></div>
+  </nav>
+
+  <!-- 右侧内容区 -->
+  <main id="content">
+
+    <!-- ① 每日资讯 -->
+    <section class="page active" id="page-news">
+      <div class="page-head">
+        <div><h1>每日资讯</h1><div class="sub">新闻联播 · 前一天内容概要</div></div>
+        <div class="head-actions">
+          <button class="btn-add" id="btn-refresh" onclick="fetchNews(true)" title="刷新">⟳</button>
+          <button class="btn-add" onclick="exportTxt('news')" title="导出为 TXT">📤</button>
+        </div>
+      </div>
+      <div class="scroll">
+        <span class="news-date-chip">🗓 <span id="news-date"></span> 新闻联播 <span id="news-src-tag" style="opacity:.75"></span></span>
+        <div class="news-hero" onclick="openNews(0)">
+          <div class="tag">今日头条</div>
+          <h2 id="news-hero-title"></h2>
+          <p id="news-hero-desc"></p>
+        </div>
+        <div class="card" id="news-list"></div>
+      </div>
+    </section>
+
+    <!-- ② 精品文章 -->
+    <section class="page" id="page-article">
+      <div class="page-head">
+        <div><h1>精品文章</h1><div class="sub">收藏的微信公众号推文</div></div>
+        <button class="btn-text" onclick="exportTxt('article')" title="导出为 TXT">📤 导出</button>
+        <button class="btn-add" onclick="openSheet('article')">+</button>
+      </div>
+      <div class="scroll">
+        <div class="search-bar"><input class="search-input" id="article-search" placeholder="搜索文章标题 / 来源" oninput="onSearch('article', this.value)"></div>
+        <div class="card" id="article-list"></div><div id="article-empty"></div>
+      </div>
+    </section>
+
+    <!-- ③ 大咖视频 -->
+    <section class="page" id="page-video">
+      <div class="page-head">
+        <div><h1>大咖视频</h1><div class="sub">从抖音收藏的精彩视频</div></div>
+        <button class="btn-text" onclick="exportTxt('video')" title="导出为 TXT">📤 导出</button>
+        <button class="btn-add" onclick="openSheet('video')">+</button>
+      </div>
+      <div class="scroll">
+        <div class="search-bar"><input class="search-input" id="video-search" placeholder="搜索视频标题 / 作者" oninput="onSearch('video', this.value)"></div>
+        <div class="card" id="video-list"></div><div id="video-empty"></div>
+      </div>
+    </section>
+
+    <!-- ④ 奇思妙想 -->
+    <section class="page" id="page-memo">
+      <div class="page-head">
+        <div><h1>奇思妙想</h1><div class="sub">灵感随手记</div></div>
+        <button class="btn-text" onclick="exportTxt('memo')" title="导出为 TXT">📤 导出</button>
+        <button class="btn-add" onclick="openSheet('memo')">+</button>
+      </div>
+      <div class="scroll">
+        <div class="search-bar"><input class="search-input" id="memo-search" placeholder="搜索灵感内容" oninput="onSearch('memo', this.value)"></div>
+        <div class="memo-grid" id="memo-list"></div><div id="memo-empty"></div>
+      </div>
+    </section>
+
+    <!-- ⑤ 百宝箱 -->
+    <section class="page" id="page-box">
+      <div class="page-head">
+        <div><h1>百宝箱</h1><div class="sub">常用 App 一键直达</div></div>
+        <div style="display:flex;align-items:center;gap:4px">
+          <button class="btn-text" id="btn-edit-box" onclick="toggleBoxEdit()">编辑</button>
+          <button class="btn-add" onclick="openSheet('box')">+</button>
+        </div>
+      </div>
+      <div class="scroll">
+        <div class="box-grid" id="box-grid"></div>
+        <div class="box-tip">点击图标即可唤起对应 App（需已安装）</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 弹窗 -->
+  <div class="mask" id="mask" onclick="if(event.target===this)closeSheet()">
+    <div class="sheet" id="sheet"></div>
+  </div>
+  <div id="toast"></div>
+</div>
+
+<script>
+/* ================= 工具 ================= */
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, dft){ try{ return JSON.parse(localStorage.getItem('myapp_'+k)) ?? dft }catch(e){ return dft } },
+  set(k, v){ localStorage.setItem('myapp_'+k, JSON.stringify(v)) }
+};
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._tm); t._tm = setTimeout(()=>t.classList.remove('show'), 1800);
+}
+function esc(s){ return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) }
+function fmtTime(ts){
+  const d = new Date(ts);
+  return `${d.getMonth()+1}月${d.getDate()}日 ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+/* 搜索：输入即过滤对应模块（保留原始索引，删除/编辑不受影响） */
+function onSearch(mod, val){
+  if(mod==='article'){ articleQ = val.trim(); renderArticles(); }
+  if(mod==='video'){ videoQ = val.trim(); renderVideos(); }
+  if(mod==='memo'){ memoQ = val.trim(); renderMemos(); }
+}
+
+/* ================= 导航 ================= */
+document.querySelectorAll('.nav-item').forEach(n=>{
+  n.onclick = ()=>{
+    document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+    n.classList.add('active');
+    $('#page-'+n.dataset.page).classList.add('active');
+  };
+});
+
+/* ================= ① 每日资讯（真实数据） ================= */
+/* 数据源：cn.govopendata.com 新闻联播文字版（每日存档）。
+   H5 端浏览器有跨域限制，走公共 CORS 代理；App(uni-app) 端无此限制可直连。 */
+const FALLBACK_NEWS = {
+  hero: {
+    title: '高质量发展扎实推进，上半年国民经济运行稳中有进',
+    desc: '国家统计局发布数据显示，上半年我国GDP同比稳步增长，新质生产力加快培育，高技术制造业增加值增速亮眼，内需潜力持续释放，经济回升向好态势不断巩固。'
+  },
+  items: [
+    { cat:'时政', t:'国家领导人出席重要会议并发表讲话', d:'会议强调要坚定不移深化改革开放，推动高质量发展迈上新台阶，切实保障和改善民生。' },
+    { cat:'经济', t:'多部门出台政策组合拳，促进消费持续回暖', d:'围绕汽车、家电、文旅等重点领域推出系列举措，以旧换新政策成效显现，市场活力进一步增强。' },
+    { cat:'科技', t:'我国科技创新成果丰硕，多项技术取得新突破', d:'人工智能、量子科技、商业航天等前沿领域捷报频传，创新驱动发展战略深入实施。' },
+    { cat:'民生', t:'各地全力做好防汛救灾工作，保障群众生命财产安全', d:'气象部门持续发布预警，应急管理部门前置救援力量，妥善安置受影响群众。' },
+    { cat:'农业', t:'夏粮实现丰收，秋粮生产基础扎实', d:'全国夏粮再获丰收，各地加强田间管理，全力以赴夺取全年粮食丰产丰收。' },
+    { cat:'国际', t:'国际社会高度评价中国经济发展前景', d:'多家国际机构上调对中国经济增长预期，认为中国仍是全球经济增长的重要引擎。' }
+  ]
+};
+function guessCat(t){
+  if(/习近平|总书记|中共中央|国务院|人大|政协|会议|讲话|考察|会见/.test(t)) return '时政';
+  if(/经济|消费|GDP|贸易|市场|金融|外贸|投资|物流|工程|铁路|水利/.test(t)) return '经济';
+  if(/科技|创新|航天|卫星|数字|AI|人工智能|数据/.test(t)) return '科技';
+  if(/农|粮|夏收|秋收|丰收/.test(t)) return '农业';
+  if(/国际|美国|俄罗斯|欧盟|联合国|外交|全球/.test(t)) return '国际';
+  if(/防汛|救灾|民生|医疗|教育|就业|快递|假期|文化|旅游/.test(t)) return '民生';
+  return '要闻';
+}
+function newsDateStr(offset){ // offset=1 → 昨天
+  const d = new Date(Date.now() - 86400000 * offset);
+  return { ymd: `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`,
+           cn: `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日` };
+}
+/* 解析 cn.govopendata.com 文字版 HTML：h2=每条新闻标题，其后的 <p> 为正文（保留完整内容） */
+function parseXwlb(html){
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const items = [];
+  doc.querySelectorAll('h2').forEach(h2 => {
+    const t = h2.textContent.trim();
+    if(!t || t.length < 4) return;
+    let d = '', node = h2.nextElementSibling;
+    while(node && node.tagName !== 'H2'){
+      if(node.tagName === 'P'){ const pt = node.textContent.trim(); if(pt) d += (d ? '\n' : '') + pt; }
+      node = node.nextElementSibling;
+    }
+    items.push({ t, d: d.trim(), cat: guessCat(t) });
+  });
+  return items;
+}
+async function fetchNews(manual){
+  const cacheKey = 'news_cache';
+  const cache = store.get(cacheKey, null);
+  // 先渲染缓存或兜底
+  if(cache && cache.items && cache.items.length) renderNews(cache.dateCn, cache.items, '· 联播原文', cache.ymd ? newsUrl(cache.ymd) : '');
+  else renderNews(newsDateStr(1).cn,
+    [{ t: FALLBACK_NEWS.hero.title, d: FALLBACK_NEWS.hero.desc, cat:'头条' }, ...FALLBACK_NEWS.items], '· 示例', '');
+  if(manual) toast('正在获取最新联播内容…');
+  // 依次尝试：昨天 → 前天（当天联播 19:00 后才有存档）
+  for(const offset of [1, 2]){
+    const dt = newsDateStr(offset);
+    if(!manual && cache && cache.ymd === dt.ymd) return; // 缓存已是最新
+    const target = `https://cn.govopendata.com/xinwenlianbo/${dt.ymd}/`;
+    const proxies = [
+      target, // 直连优先（App WebView / 允许跨域时最快）
+      `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`,
+      `https://corsproxy.io/?url=${encodeURIComponent(target)}`
+    ];
+    for(const p of proxies){
+      try{
+        const res = await fetch(p, { signal: AbortSignal.timeout(12000) });
+        if(!res.ok) continue;
+        const html = await res.text();
+        const items = parseXwlb(html);
+        if(items.length >= 3){
+          store.set(cacheKey, { ymd: dt.ymd, dateCn: dt.cn, items });
+          renderNews(dt.cn, items, '· 联播原文', target);
+          if(manual) toast('已更新 ✓');
+          return;
+        }
+      }catch(e){ /* 换下一个代理/日期 */ }
+    }
+  }
+  if(manual) toast('暂时无法连接数据源，已显示缓存/示例');
+}
+let currentNews = { dateCn:'', items:[], url:'' };
+function newsUrl(ymd){ return 'https://cn.govopendata.com/xinwenlianbo/'+ymd+'/'; }
+function renderNews(dateCn, items, srcTag, url){
+  currentNews = { dateCn, items, url: url||'' };
+  $('#news-date').textContent = dateCn;
+  $('#news-src-tag').textContent = srcTag || '';
+  const hero = items[0] || FALLBACK_NEWS.hero;
+  $('#news-hero-title').textContent = hero.t || hero.title;
+  $('#news-hero-desc').textContent = hero.d || hero.desc;
+  $('#news-list').innerHTML = items.slice(1).map((n,i)=>{
+    const full = n.d || '';
+    const preview = full.length > 84 ? full.slice(0,84) + '…' : full;
+    return `
+    <div class="news-item" onclick="openNews(${i+1})">
+      <div class="idx">${i+1}</div>
+      <div>
+        <div class="t">${esc(n.t)}<span class="news-cat">${esc(n.cat)}</span></div>
+        <div class="d">${esc(preview)}</div>
+      </div>
+      <div class="go">›</div>
+    </div>`;
+  }).join('');
+}
+/* 点击新闻条目 → 弹出详情，可查看完整内容 / 跳转原文 */
+function openNews(idx){
+  const n = currentNews.items[idx];
+  if(!n) return;
+  const body = (n.d || '（暂无正文内容）').replace(/\n/g, '<br>');
+  let html = `<div class="news-detail">
+    <span class="news-cat">${esc(n.cat || '要闻')}</span>
+    <h3>${esc(n.t)}</h3>
+    <div class="news-detail-body">${body}</div>
+    <div class="sheet-btns">
+      <button class="b-cancel" onclick="closeSheet()">关闭</button>`;
+  if(currentNews.url) html += `<button class="b-ok" onclick="window.open(${JSON.stringify(currentNews.url)},'_blank')">查看原文 ↗</button>`;
+  html += `</div></div>`;
+  $('#sheet').innerHTML = html;
+  $('#mask').classList.add('show');
+}
+
+/* ================= ② 精品文章 ================= */
+let articles = store.get('articles', [
+  { title:'深度长文：普通人如何构建自己的知识体系', src:'罗辑思维', url:'', ts: Date.now()-86400000*2 },
+  { title:'2026 年值得关注的十大科技趋势', src:'量子位', url:'', ts: Date.now()-86400000*5 }
+]);
+let articleQ = '';
+function renderArticles(){
+  store.set('articles', articles);
+  const q = articleQ.toLowerCase();
+  let matched = 0;
+  const html = articles.map((a,i)=>{
+    const hay = (a.title + ' ' + (a.src||'')).toLowerCase();
+    if(q && !hay.includes(q)) return '';
+    matched++;
+    return `<div class="feed-item" onclick="openLink('${esc(a.url)}','article')">
+      <div class="feed-icon wx">📄</div>
+      <div class="feed-main">
+        <div class="t">${esc(a.title)}</div>
+        <div class="m"><span class="src">💬 ${esc(a.src||'公众号')}</span><span>${fmtTime(a.ts)}</span></div>
+      </div>
+      <button class="btn-del" onclick="event.stopPropagation();delItem('articles',${i})">✕</button>
+    </div>`;
+  }).join('');
+  $('#article-list').innerHTML = html;
+  if(articles.length === 0){
+    $('#article-empty').innerHTML = `<div class="empty"><span class="big">📖</span>还没有收藏文章<br>点击右上角 + 添加公众号推文</div>`;
+  } else if(matched === 0){
+    $('#article-empty').innerHTML = `<div class="empty"><span class="big">🔍</span>没有找到匹配「${esc(articleQ)}」的文章</div>`;
+  } else {
+    $('#article-empty').innerHTML = '';
+  }
+}
+
+/* ================= ③ 大咖视频 ================= */
+let videos = store.get('videos', [
+  { title:'张教授：三分钟讲透宏观经济逻辑', src:'@张教授说财经', url:'', ts: Date.now()-86400000 },
+  { title:'AI 大咖圆桌：大模型的下一个五年', src:'@科技前沿观察', url:'', ts: Date.now()-86400000*3 }
+]);
+let videoQ = '';
+function renderVideos(){
+  store.set('videos', videos);
+  const q = videoQ.toLowerCase();
+  let matched = 0;
+  const html = videos.map((v,i)=>{
+    const hay = (v.title + ' ' + (v.src||'')).toLowerCase();
+    if(q && !hay.includes(q)) return '';
+    matched++;
+    return `<div class="feed-item" onclick="openLink('${esc(v.url)}','video')">
+      <div class="feed-icon dy">🎵</div>
+      <div class="play-badge">▶</div>
+      <div class="feed-main">
+        <div class="t">${esc(v.title)}</div>
+        <div class="m"><span class="src">🎤 ${esc(v.src||'抖音')}</span><span>${fmtTime(v.ts)}</span></div>
+      </div>
+      <button class="btn-del" onclick="event.stopPropagation();delItem('videos',${i})">✕</button>
+    </div>`;
+  }).join('');
+  $('#video-list').innerHTML = html;
+  if(videos.length === 0){
+    $('#video-empty').innerHTML = `<div class="empty"><span class="big">🎬</span>还没有收藏视频<br>点击右上角 + 粘贴抖音分享链接</div>`;
+  } else if(matched === 0){
+    $('#video-empty').innerHTML = `<div class="empty"><span class="big">🔍</span>没有找到匹配「${esc(videoQ)}」的视频</div>`;
+  } else {
+    $('#video-empty').innerHTML = '';
+  }
+}
+
+function openLink(url, type){
+  if(url){ window.open(url, '_blank'); }
+  else if(type==='video'){ location.href = 'snssdk1128://'; toast('正在尝试打开抖音…'); }
+  else { toast('该条目未附链接'); }
+}
+function delItem(key, i){
+  if(!confirm('确定删除这条内容吗？')) return;
+  if(key==='articles'){ articles.splice(i,1); renderArticles(); }
+  if(key==='videos'){ videos.splice(i,1); renderVideos(); }
+  toast('已删除');
+}
+
+/* ================= ④ 奇思妙想 ================= */
+const MEMO_COLORS = ['#fff7d6','#e3f2ff','#ffe8ec','#e6f9ee','#f3e8ff','#fff0e0'];
+let memos = store.get('memos', [
+  { text:'💡 做一个自动整理微信收藏的小工具，每周日晚上推送本周精华。', ts: Date.now()-86400000, color:0 },
+  { text:'如果把新闻联播概要做成早晨 7 点的语音播报，配合闹钟一起响，会不会很酷？', ts: Date.now()-86400000*2, color:1 }
+]);
+let memoQ = '';
+function renderMemos(){
+  store.set('memos', memos);
+  const q = memoQ.toLowerCase();
+  let matched = 0;
+  const html = memos.map((m,i)=>{
+    const hay = m.text.toLowerCase();
+    if(q && !hay.includes(q)) return '';
+    matched++;
+    return `<div class="memo" style="background:${MEMO_COLORS[m.color % MEMO_COLORS.length]}" onclick="editMemo(${i})">
+      <button class="btn-del" onclick="event.stopPropagation();delMemo(${i})">✕</button>
+      <div class="txt">${esc(m.text)}</div>
+      <div class="time">${fmtTime(m.ts)}</div>
+    </div>`;
+  }).join('');
+  $('#memo-list').innerHTML = html;
+  if(memos.length === 0){
+    $('#memo-empty').innerHTML = `<div class="empty"><span class="big">💡</span>灵感稍纵即逝<br>点击右上角 + 记下你的奇思妙想</div>`;
+  } else if(matched === 0){
+    $('#memo-empty').innerHTML = `<div class="empty"><span class="big">🔍</span>没有找到匹配「${esc(memoQ)}」的灵感</div>`;
+  } else {
+    $('#memo-empty').innerHTML = '';
+  }
+}
+function delMemo(i){
+  if(!confirm('删除这条灵感？')) return;
+  memos.splice(i,1); renderMemos(); toast('已删除');
+}
+function editMemo(i){ openSheet('memo', i); }
+
+/* ================= ⑤ 百宝箱 ================= */
+const DEFAULT_APPS = [
+  { name:'抖音',    emoji:'🎵', color:'#161622', scheme:'snssdk1128://' },
+  { name:'滴滴出行', emoji:'🚕', color:'#ff7e33', scheme:'diditaxi://' },
+  { name:'高德地图', emoji:'🗺️', color:'#1296db', scheme:'androidamap://navi' , ios:'iosamap://'},
+  { name:'美团',    emoji:'🍜', color:'#ffc300', scheme:'imeituan://' },
+  { name:'微信',    emoji:'💬', color:'#07c160', scheme:'weixin://' },
+  { name:'支付宝',  emoji:'💰', color:'#1677ff', scheme:'alipays://' },
+  { name:'淘宝',    emoji:'🛍️', color:'#ff5000', scheme:'taobao://' },
+  { name:'哔哩哔哩', emoji:'📺', color:'#fb7299', scheme:'bilibili://' }
+];
+let apps = store.get('apps', DEFAULT_APPS);
+let boxEditing = false;
+function renderApps(){
+  store.set('apps', apps);
+  $('#box-grid').innerHTML = apps.map((a,i)=>`
+    <div class="box-app" onclick="launchApp(${i})">
+      <div class="rm" onclick="event.stopPropagation();removeApp(${i})">−</div>
+      <div class="icon" style="background:${esc(a.color)}">${a.emoji}</div>
+      <div class="name">${esc(a.name)}</div>
+    </div>`).join('');
+  $('#box-grid').classList.toggle('editing', boxEditing);
+}
+function launchApp(i){
+  if(boxEditing) return;
+  const a = apps[i];
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  const scheme = (isIOS && a.ios) ? a.ios : a.scheme;
+  if(!scheme){ toast('该应用未配置打开方式'); return; }
+  toast(`正在打开 ${a.name}…`);
+  location.href = scheme;
+  // 若 2 秒后仍在本页，提示可能未安装
+  const tm = setTimeout(()=>toast(`若未跳转，请确认已安装 ${a.name}`), 2000);
+  window.addEventListener('pagehide', ()=>clearTimeout(tm), { once:true });
+}
+function removeApp(i){
+  if(!confirm(`从百宝箱移除「${apps[i].name}」？`)) return;
+  apps.splice(i,1); renderApps(); toast('已移除');
+}
+function toggleBoxEdit(){
+  boxEditing = !boxEditing;
+  $('#btn-edit-box').textContent = boxEditing ? '完成' : '编辑';
+  renderApps();
+}
+
+/* ================= 弹窗表单 ================= */
+const EMOJIS = ['📱','🎬','🛒','🚗','🍔','✈️','🏦','🎮','📷','🎧','📚','🏃'];
+const COLORS = ['#4f6ef7','#07c160','#ff7e33','#ffc300','#fb7299','#161622','#1296db','#9b59f5'];
+let sheetType = null, sheetEditIdx = -1, selEmoji = 0, selColor = 0;
+
+function openSheet(type, editIdx = -1){
+  sheetType = type; sheetEditIdx = editIdx; selEmoji = 0; selColor = 0;
+  let html = '';
+  if(type === 'article'){
+    html = `<h3>添加公众号推文</h3>
+      <div class="field"><label>文章标题 *</label><input id="f-title" placeholder="粘贴或输入推文标题"></div>
+      <div class="field"><label>公众号名称</label><input id="f-src" placeholder="如：人民日报"></div>
+      <div class="field"><label>文章链接</label><input id="f-url" placeholder="https://mp.weixin.qq.com/s/…">
+        <div class="hint">在微信中打开推文 → 右上角「···」→ 复制链接，粘贴到这里</div></div>`;
+  } else if(type === 'video'){
+    html = `<h3>添加抖音视频</h3>
+      <div class="field"><label>视频标题 *</label><input id="f-title" placeholder="给这个视频起个标题"></div>
+      <div class="field"><label>博主 / 大咖</label><input id="f-src" placeholder="如：@罗翔说刑法"></div>
+      <div class="field"><label>分享链接</label><input id="f-url" placeholder="https://v.douyin.com/…">
+        <div class="hint">在抖音中点「分享」→「复制链接」，粘贴到这里</div></div>`;
+  } else if(type === 'memo'){
+    const m = editIdx >= 0 ? memos[editIdx] : null;
+    html = `<h3>${m ? '编辑灵感' : '记录灵感'}</h3>
+      <div class="field"><textarea id="f-text" placeholder="写下你的奇思妙想…">${m ? esc(m.text) : ''}</textarea></div>`;
+  } else if(type === 'box'){
+    html = `<h3>添加 App 到百宝箱</h3>
+      <div class="field"><label>App 名称 *</label><input id="f-name" placeholder="如：京东"></div>
+      <div class="field"><label>选择图标</label>
+        <div class="emoji-row">${EMOJIS.map((e,i)=>`<div class="emoji-opt ${i===0?'sel':''}" data-i="${i}" onclick="pickEmoji(this)">${e}</div>`).join('')}</div>
+        <div class="color-row">${COLORS.map((c,i)=>`<div class="color-opt ${i===0?'sel':''}" style="background:${c}" data-i="${i}" onclick="pickColor(this)"></div>`).join('')}</div>
+      </div>
+      <div class="field"><label>URL Scheme（打开方式）</label><input id="f-scheme" placeholder="如：openapp.jdmobile://">
+        <div class="hint">常见：京东 openapp.jdmobile:// ｜ 小红书 xhsdiscover:// ｜ 网易云音乐 orpheus:// ｜ 拼多多 pinduoduo://<br>留空则仅作展示，不可跳转</div></div>`;
+  }
+  html += `<div class="sheet-btns">
+    <button class="b-cancel" onclick="closeSheet()">取消</button>
+    <button class="b-ok" onclick="submitSheet()">${type==='memo' && editIdx>=0 ? '保存' : '添加'}</button></div>`;
+  $('#sheet').innerHTML = html;
+  $('#mask').classList.add('show');
+  setTimeout(()=>{ const f = $('#f-title') || $('#f-text') || $('#f-name'); f && f.focus(); }, 250);
+}
+function pickEmoji(el){ document.querySelectorAll('.emoji-opt').forEach(x=>x.classList.remove('sel')); el.classList.add('sel'); selEmoji = +el.dataset.i; }
+function pickColor(el){ document.querySelectorAll('.color-opt').forEach(x=>x.classList.remove('sel')); el.classList.add('sel'); selColor = +el.dataset.i; }
+function closeSheet(){ $('#mask').classList.remove('show'); }
+function submitSheet(){
+  if(sheetType === 'article'){
+    const title = $('#f-title').value.trim();
+    if(!title) return toast('请填写文章标题');
+    articles.unshift({ title, src: $('#f-src').value.trim(), url: $('#f-url').value.trim(), ts: Date.now() });
+    renderArticles();
+  } else if(sheetType === 'video'){
+    const title = $('#f-title').value.trim();
+    if(!title) return toast('请填写视频标题');
+    videos.unshift({ title, src: $('#f-src').value.trim(), url: $('#f-url').value.trim(), ts: Date.now() });
+    renderVideos();
+  } else if(sheetType === 'memo'){
+    const text = $('#f-text').value.trim();
+    if(!text) return toast('内容不能为空');
+    if(sheetEditIdx >= 0){ memos[sheetEditIdx].text = text; memos[sheetEditIdx].ts = Date.now(); }
+    else memos.unshift({ text, ts: Date.now(), color: Math.floor(Math.random()*MEMO_COLORS.length) });
+    renderMemos();
+  } else if(sheetType === 'box'){
+    const name = $('#f-name').value.trim();
+    if(!name) return toast('请填写 App 名称');
+    apps.push({ name, emoji: EMOJIS[selEmoji], color: COLORS[selColor], scheme: $('#f-scheme').value.trim() });
+    renderApps();
+  }
+  closeSheet(); toast('添加成功 ✓');
+}
+
+/* ================= 一键导出 TXT ================= */
+function pad2(n){ return (n<10?'0':'')+n; }
+function ymd(){ const d=new Date(); return d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate()); }
+function sectionNews(){
+  const items = (currentNews.items)||[];
+  const L = ['【每日资讯 · 新闻联播 '+(currentNews.dateCn||'')+'】',''];
+  if(items.length){
+    L.push('【今日头条】'); L.push(items[0].t||'');
+    if(items[0].d) L.push(items[0].d);
+    L.push('','【其余新闻】');
+    items.slice(1).forEach(function(it,i){
+      L.push((i+1)+'. '+(it.cat?('['+it.cat+'] '):'')+(it.t||''));
+      if(it.d) L.push('   '+it.d);
+    });
+  } else L.push('（暂无内容）');
+  return L.join('\n');
+}
+function applyQ(arr, q, textOf){
+  if(!q) return arr;
+  const s = q.toLowerCase();
+  return arr.filter(x => textOf(x).toLowerCase().includes(s));
+}
+function sectionArticles(){
+  const list = applyQ(articles, articleQ, a => a.title+' '+(a.src||''));
+  const L=['【精品文章】'+(articleQ?('（搜索："'+articleQ+'"）'):''),''];
+  if(list.length) list.forEach(function(a,i){
+    L.push((i+1)+'. '+(a.title||''));
+    L.push('   来源：'+(a.src||'公众号'));
+    if(a.url) L.push('   链接：'+a.url);
+    L.push('   时间：'+fmtTime(a.ts));
+  }); else L.push('（无匹配内容）');
+  return L.join('\n');
+}
+function sectionVideos(){
+  const list = applyQ(videos, videoQ, v => v.title+' '+(v.src||''));
+  const L=['【大咖视频】'+(videoQ?('（搜索："'+videoQ+'"）'):''),''];
+  if(list.length) list.forEach(function(v,i){
+    L.push((i+1)+'. '+(v.title||''));
+    L.push('   来源：'+(v.src||'抖音'));
+    if(v.url) L.push('   链接：'+v.url);
+    L.push('   时间：'+fmtTime(v.ts));
+  }); else L.push('（无匹配内容）');
+  return L.join('\n');
+}
+function sectionMemos(){
+  const list = applyQ(memos, memoQ, m => m.text);
+  const L=['【奇思妙想】'+(memoQ?('（搜索："'+memoQ+'"）'):''),''];
+  if(list.length) list.forEach(function(m,i){
+    L.push((i+1)+'. '+(m.text||''));
+    L.push('   时间：'+fmtTime(m.ts));
+  }); else L.push('（无匹配内容）');
+  return L.join('\n');
+}
+function exportTxt(module){
+  const map = { news:['每日资讯',sectionNews], article:['精品文章',sectionArticles], video:['大咖视频',sectionVideos], memo:['奇思妙想',sectionMemos] };
+  var title, body;
+  if(module==='all'){
+    // 全部导出忽略当前搜索过滤，导出完整内容
+    const aq=articleQ, vq=videoQ, mq=memoQ;
+    articleQ=''; videoQ=''; memoQ='';
+    title='全部导出';
+    body = [sectionNews(), sectionArticles(), sectionVideos(), sectionMemos()].join('\n\n========================================\n\n');
+    articleQ=aq; videoQ=vq; memoQ=mq;
+  } else {
+    const m = map[module]; title = m[0]; body = m[1]();
+  }
+  const header = '周助 · 数据导出\n生成时间：'+new Date().toLocaleString('zh-CN')+'\n\n';
+  downloadTxt('周助-'+title+'-'+ymd()+'.txt', header + body + '\n');
+}
+function downloadTxt(name, text){
+  const blob = new Blob(['﻿'+text], { type:'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(url); }, 120);
+  toast('已导出 TXT ✓');
+}
+
+/* ================= PWA 安装按钮（主动捕获 beforeinstallprompt） ================= */
+let deferredPrompt = null;
+const railInstall = document.getElementById('rail-install');
+window.addEventListener('beforeinstallprompt', function(e){
+  e.preventDefault();
+  deferredPrompt = e;                       // 缓存起来，等用户点「安装」再触发
+  if(railInstall) railInstall.classList.add('ready');  // 满足条件时高亮按钮
+});
+window.addEventListener('appinstalled', function(){
+  deferredPrompt = null;
+  if(railInstall){ railInstall.classList.remove('ready'); railInstall.style.display='none'; }
+});
+function doInstall(){
+  if(deferredPrompt){
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(function(){
+      deferredPrompt = null;
+      if(railInstall) railInstall.classList.remove('ready');
+    });
+    return;
+  }
+  // 没捕获到原生安装事件：按当前环境给针对性提示
+  const onSecure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  if(!onSecure){
+    toast('安装需要 https 链接：请用 Netlify 的 https 链接打开，别用局域网 http 地址');
+  } else {
+    toast('点浏览器右上角 ⋮ → 选「安装应用」即可安装到桌面');
+  }
+}
+
+/* ================= 启动 ================= */
+fetchNews(false); renderArticles(); renderVideos(); renderMemos(); renderApps();
+</script>
+<script>
+/* ================= PWA：注册 Service Worker（离线可用 + 可"安装"） ================= */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('./sw.js').catch(function(e){ console.log('SW 注册失败（本地预览可忽略）', e); });
+  });
+}
+</script>
+</body>
+</html>
